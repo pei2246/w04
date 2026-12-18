@@ -7,7 +7,60 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="app" class="app-layout">
+    <!-- 登入 / 註冊畫面（未登入時顯示） -->
+    <div id="auth-screen" class="auth-screen" style="display: none;">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="logo-icon" style="margin: 0 auto 12px;">🧪</div>
+          <h1 class="app-title" style="font-size: 22px;">我的實驗室工具箱</h1>
+          <p class="auth-subtitle">請先登入帳號以使用實驗室工具</p>
+        </div>
+
+        <div class="auth-tabs">
+          <button type="button" id="tab-login" class="auth-tab-btn active">登入</button>
+          <button type="button" id="tab-register" class="auth-tab-btn">註冊新帳號</button>
+        </div>
+
+        <form id="auth-form">
+          <div class="form-group">
+            <label class="form-label" for="auth-username">帳號名稱</label>
+            <input
+              type="text"
+              id="auth-username"
+              class="form-input-bordered"
+              placeholder="請輸入自訂帳號（例如：amy 或 W01）"
+              autocomplete="username"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="auth-password">密碼</label>
+            <input
+              type="password"
+              id="auth-password"
+              class="form-input-bordered"
+              placeholder="請輸入密碼（至少 4 碼）"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <div id="auth-message" class="auth-message" style="display: none;"></div>
+
+          <button type="submit" id="auth-submit-btn" class="btn btn-primary" style="width: 100%; margin-top: 8px; padding: 11px;">
+            登入工具箱
+          </button>
+        </form>
+
+        <p class="auth-hint">
+          💡 第一位註冊的使用者將自動成為管理員；後續註冊需經管理員核准才能登入。
+        </p>
+      </div>
+    </div>
+
+    <!-- 主應用程式（登入後才顯示） -->
+    <div id="app" class="app-layout" style="display: none;">
       <!-- 側邊欄 (Sidebar) -->
       <aside class="sidebar">
         <div class="sidebar-header">
@@ -27,8 +80,15 @@
         </nav>
 
         <div class="sidebar-footer">
-          <div class="secure-tag">
-            <span class="dot"></span> 純前端運算 ‧ 數據不外流
+          <div class="user-panel">
+            <div class="user-info">
+              <span id="sidebar-username" class="user-name">--</span>
+              <span id="sidebar-userrole" class="user-role">--</span>
+            </div>
+            <button type="button" id="btn-logout" class="btn btn-secondary btn-sm">登出</button>
+          </div>
+          <div class="secure-tag" style="margin-top: 10px;">
+            <span class="dot"></span> 已登入 ‧ 數據安全保護
           </div>
         </div>
       </aside>

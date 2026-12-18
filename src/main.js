@@ -1,24 +1,38 @@
 import { tools } from './tools/registry.js';
+import adminTool from './tools/admin/index.js';
 
 // DOM 元素快取
+const authScreenEl = document.getElementById('auth-screen');
+const appEl = document.getElementById('app');
+const tabLoginEl = document.getElementById('tab-login');
+const tabRegisterEl = document.getElementById('tab-register');
+const authFormEl = document.getElementById('auth-form');
+const authUsernameEl = document.getElementById('auth-username');
+const authPasswordEl = document.getElementById('auth-password');
+const authMessageEl = document.getElementById('auth-message');
+const authSubmitBtnEl = document.getElementById('auth-submit-btn');
+
 const toolListEl = document.getElementById('tool-list');
 const toolTitleEl = document.getElementById('current-tool-title');
 const toolDescEl = document.getElementById('current-tool-desc');
 const toolContainerEl = document.getElementById('tool-container');
 const toastEl = document.getElementById('toast');
+const sidebarUsernameEl = document.getElementById('sidebar-username');
+const sidebarUserroleEl = document.getElementById('sidebar-userrole');
+const logoutBtnEl = document.getElementById('btn-logout');
 
 let activeTool = null;
 let toastTimeout = null;
+let authMode = 'login'; // 'login' | 'register'
 
 // 工具圖標對應表
 const TOOL_ICONS = {
   'home': '🏠',
-  'qc': '📈',
-  'teq': '🧬',
   'merge': '📑',
   'units': '🔄',
   'dilution': '⚗️',
-  'icp-ms': '📊'
+  'icp-ms': '📊',
+  'admin': '👑'
 };
 
 /**
@@ -60,6 +74,13 @@ window.copyToClipboard = async function (text) {
   }
 };
 
+function getAvailableTools() {
+  if (window.currentUser?.role === 'admin') {
+    return [...tools, adminTool];
+  }
+  return tools;
+}
+
 /**
  * 渲染首頁 (Dashboard) 畫面
  */
@@ -73,27 +94,26 @@ function renderHomePage() {
   }
   activeTool = null;
 
-  // 更新選單高亮
   const buttons = toolListEl.querySelectorAll('.tool-item-btn');
   buttons.forEach(btn => {
     btn.classList.toggle('active', btn.dataset.toolId === 'home');
   });
 
-  // 更新標題
   toolTitleEl.textContent = '歡迎使用實驗室工具箱';
   toolDescEl.textContent = '專為微量分析與化學實驗打造的日常運算利器。請點選下方卡片開啟小工具：';
 
-  // 渲染首頁卡片清單
+  const availableTools = getAvailableTools();
+
   toolContainerEl.innerHTML = `
     <div class="home-welcome-card">
-      <h3 class="home-welcome-title">🧪 集中、極簡、純前端本機運算</h3>
+      <h3 class="home-welcome-title">🧪 集中、極簡、安全可靠的實驗室平台</h3>
       <p class="home-welcome-subtitle">
-        所有數據計算皆在您目前的瀏覽器中直接完成，完全不上傳外部伺服器，安全保密。每週持續更新微量分析與檢驗小工具。
+        實驗數據皆在您的瀏覽器中直接運算，並搭配會員權限控管，確保團隊工具使用安全。
       </p>
     </div>
 
     <div class="tool-cards-grid">
-      ${tools.map(tool => {
+      ${availableTools.map(tool => {
         const icon = TOOL_ICONS[tool.id] || '🔧';
         return `
           <div class="home-tool-card" data-tool-id="${tool.id}">
@@ -111,12 +131,10 @@ function renderHomePage() {
     </div>
   `;
 
-  // 綁定首頁卡片點選跳轉
   const cards = toolContainerEl.querySelectorAll('.home-tool-card');
   cards.forEach(card => {
     card.addEventListener('click', () => {
-      const targetId = card.dataset.toolId;
-      switchTool(targetId);
+      switchTool(card.dataset.toolId);
     });
   });
 
@@ -132,13 +150,13 @@ function switchTool(toolId) {
     return;
   }
 
-  const tool = tools.find(t => t.id === toolId);
+  const availableTools = getAvailableTools();
+  const tool = availableTools.find(t => t.id === toolId);
   if (!tool) {
     renderHomePage();
     return;
   }
 
-  // 清理前一個工具
   if (activeTool && typeof activeTool.destroy === 'function') {
     try {
       activeTool.destroy();
@@ -149,28 +167,22 @@ function switchTool(toolId) {
 
   activeTool = tool;
 
-  // 更新選單高亮狀態
   const buttons = toolListEl.querySelectorAll('.tool-item-btn');
   buttons.forEach(btn => {
     btn.classList.toggle('active', btn.dataset.toolId === tool.id);
   });
 
-  // 更新工作區標題與說明
   toolTitleEl.textContent = tool.title;
   toolDescEl.textContent = tool.description || '';
 
-  // 渲染新工具內容
   toolContainerEl.innerHTML = '';
   if (typeof tool.render === 'function') {
     tool.render(toolContainerEl);
   }
-
-  // 初始化該工具之邏輯與事件綁定
   if (typeof tool.init === 'function') {
     tool.init();
   }
 
-  // 更新網址 Hash
   window.location.hash = tool.id;
 }
 
@@ -180,7 +192,6 @@ function switchTool(toolId) {
 function initSidebar() {
   toolListEl.innerHTML = '';
 
-  // 1. 首頁按鈕
   const homeLi = document.createElement('li');
   const homeBtn = document.createElement('button');
   homeBtn.type = 'button';
@@ -191,8 +202,8 @@ function initSidebar() {
   homeLi.appendChild(homeBtn);
   toolListEl.appendChild(homeLi);
 
-  // 2. 所有小工具按鈕
-  tools.forEach(tool => {
+  const availableTools = getAvailableTools();
+  availableTools.forEach(tool => {
     const li = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
@@ -201,32 +212,141 @@ function initSidebar() {
 
     const icon = TOOL_ICONS[tool.id] || '🔧';
     button.innerHTML = `<span class="tool-icon">${icon}</span> <span>${tool.title}</span>`;
-
-    button.addEventListener('click', () => {
-      switchTool(tool.id);
-    });
+    button.addEventListener('click', () => switchTool(tool.id));
 
     li.appendChild(button);
     toolListEl.appendChild(li);
   });
 }
 
-// 應用程式進入點
-function initApp() {
+function showAuthScreen() {
+  window.currentUser = null;
+  appEl.style.display = 'none';
+  authScreenEl.style.display = 'flex';
+}
+
+function enterToolbox(user) {
+  window.currentUser = user;
+  sidebarUsernameEl.textContent = user.username;
+  sidebarUserroleEl.textContent = user.role === 'admin' ? '👑 管理員' : '一般成員';
+
+  authScreenEl.style.display = 'none';
+  appEl.style.display = 'flex';
+
   initSidebar();
 
-  // 若網址上有 #hash 則切換至該工具，否則預設開啟首頁卡片
   const currentHash = window.location.hash.replace('#', '');
   if (currentHash && currentHash !== 'home') {
-    const matched = tools.find(t => t.id === currentHash);
+    const matched = getAvailableTools().find(t => t.id === currentHash);
     if (matched) {
       switchTool(matched.id);
       return;
     }
   }
-
   renderHomePage();
 }
 
-// 啟動
-document.addEventListener('DOMContentLoaded', initApp);
+function setAuthMessage(text, type = 'error') {
+  authMessageEl.textContent = text;
+  authMessageEl.className = `auth-message ${type}`;
+  authMessageEl.style.display = 'block';
+}
+
+function clearAuthMessage() {
+  authMessageEl.style.display = 'none';
+  authMessageEl.textContent = '';
+}
+
+function initAuthEvents() {
+  tabLoginEl.addEventListener('click', () => {
+    authMode = 'login';
+    tabLoginEl.classList.add('active');
+    tabRegisterEl.classList.remove('active');
+    authSubmitBtnEl.textContent = '登入工具箱';
+    authPasswordEl.setAttribute('autocomplete', 'current-password');
+    clearAuthMessage();
+  });
+
+  tabRegisterEl.addEventListener('click', () => {
+    authMode = 'register';
+    tabRegisterEl.classList.add('active');
+    tabLoginEl.classList.remove('active');
+    authSubmitBtnEl.textContent = '送出註冊';
+    authPasswordEl.setAttribute('autocomplete', 'new-password');
+    clearAuthMessage();
+  });
+
+  authFormEl.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAuthMessage();
+
+    const username = authUsernameEl.value.trim();
+    const password = authPasswordEl.value;
+    if (!username || !password) {
+      setAuthMessage('請輸入帳號名稱與密碼。');
+      return;
+    }
+
+    authSubmitBtnEl.disabled = true;
+    const endpoint = authMode === 'login' ? '/api/login' : '/api/register';
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setAuthMessage(data.error || '操作失敗，請稍後再試。');
+        return;
+      }
+
+      if (authMode === 'register' && !data.autoLogin) {
+        setAuthMessage(data.message, 'success');
+        authPasswordEl.value = '';
+        return;
+      }
+
+      if (data.user) {
+        authPasswordEl.value = '';
+        enterToolbox(data.user);
+      }
+    } catch {
+      setAuthMessage('無法連線到伺服器，請稍後再試。');
+    } finally {
+      authSubmitBtnEl.disabled = false;
+    }
+  });
+
+  logoutBtnEl.addEventListener('click', async () => {
+    try {
+      await fetch('/api/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    showAuthScreen();
+  });
+}
+
+async function checkAuthAndBoot() {
+  initAuthEvents();
+
+  try {
+    const res = await fetch('/api/me');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.user) {
+        enterToolbox(data.user);
+        return;
+      }
+    }
+  } catch {
+    // 無法取得登入狀態時顯示登入頁
+  }
+
+  showAuthScreen();
+}
+
+document.addEventListener('DOMContentLoaded', checkAuthAndBoot);
